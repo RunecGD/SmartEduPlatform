@@ -1,3 +1,4 @@
+from contextlib import closing
 import logging
 import secrets
 import boto3
@@ -50,15 +51,12 @@ def index_object(req):
     if row is None: raise HTTPException(404,"Материал не найден")
     s3=boto3.client("s3",endpoint_url=settings.minio_url,aws_access_key_id=settings.minio_access_key,
                    aws_secret_access_key=settings.minio_secret_key.get_secret_value(),region_name="us-east-1")
-    response=s3.get_object(Bucket=settings.minio_bucket,Key=req.object_key)
-    body=response["Body"]
-    try:
-        if response.get("ContentLength",0)>settings.max_file_bytes: raise HTTPException(413,"Файл слишком большой")
-        content=body.read(settings.max_file_bytes+1)
-        if len(content)>settings.max_file_bytes: raise HTTPException(413,"Файл слишком большой")
-    finally:
-        body.close()
-        s3.close()
+    with closing(s3):
+        response=s3.get_object(Bucket=settings.minio_bucket,Key=req.object_key)
+        with closing(response["Body"]) as body:
+            if response.get("ContentLength",0)>settings.max_file_bytes: raise HTTPException(413,"Файл слишком большой")
+            content=body.read(settings.max_file_bytes+1)
+            if len(content)>settings.max_file_bytes: raise HTTPException(413,"Файл слишком большой")
     count=index_material(row.id,content,row.content_type,row.file_name)
     return {"material_id":row.id,"chunks_indexed":count}
 

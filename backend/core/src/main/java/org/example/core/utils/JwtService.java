@@ -1,5 +1,7 @@
 package org.example.core.utils;
 
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -20,34 +22,38 @@ public class JwtService {
     private long accessTtlHours;
 
     private SecretKey key;
+    private JwtParser parser;
     @jakarta.annotation.PostConstruct
     public void validateConfiguration() {
         if (accessTtlHours < 1 || accessTtlHours > 168) throw new IllegalStateException("jwt.access-ttl-hours должен быть 1..168");
         key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+        parser = Jwts.parser().verifyWith(key).build();
     }
-    private SecretKey getKey() { return key; }
 
     public String generateToken(String email) {
         return Jwts.builder()
                 .subject(email)
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + accessTtlHours * 3_600_000L))
-                .signWith(getKey())
+                .signWith(key)
                 .compact();
     }
 
     public String extractEmail(String token) {
-        return Jwts.parser()
-                .verifyWith(getKey())
-                .build()
-                .parseSignedClaims(token)
-                .getPayload()
-                .getSubject();
+        return verifiedClaims(token).getSubject();
     }
 
-    public boolean isValid(String token) {        // ← добавлено
+    public Claims verifiedClaims(String token) {
+        var claims = parser.parseSignedClaims(token).getPayload();
+        if (claims.getExpiration() == null || claims.getSubject() == null || claims.getSubject().isBlank()) {
+            throw new JwtException("JWT не содержит обязательных полей");
+        }
+        return claims;
+    }
+
+    public boolean isValid(String token) {
         try {
-            Jwts.parser().verifyWith(getKey()).build().parseSignedClaims(token);
+            verifiedClaims(token);
             return true;
         } catch (JwtException | IllegalArgumentException e) {
             return false;

@@ -52,8 +52,11 @@ public class MaterialService {
             }
         }
         String key="materials/"+lessonId+"/"+UUID.randomUUID()+"_"+name;
-        String type=file.getContentType()==null ? "application/octet-stream" : file.getContentType();
-        if (type.length()>255) throw new IllegalArgumentException("Content-Type слишком длинный");
+        String type=switch (name.substring(name.lastIndexOf('.')+1).toLowerCase(java.util.Locale.ROOT)) {
+            case "pdf" -> "application/pdf";
+            case "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+            default -> "text/plain";
+        };
         try (var stream=file.getInputStream()) {
             minioClient.putObject(PutObjectArgs.builder().bucket(bucket).object(key)
                     .stream(stream,file.getSize(),-1).contentType(type).build());
@@ -77,6 +80,8 @@ public class MaterialService {
         var material=materialRepository.findById(materialId).orElseThrow(()->new EntityNotFoundException("Материал не найден"));
         accessGuard.courseAccess(material.getLesson().getModule().getCourse());
         return publicMinioClient.getPresignedObjectUrl(GetPresignedObjectUrlArgs.builder().method(Method.GET)
-                .bucket(bucket).object(material.getObjectKey()).expiry(10,TimeUnit.MINUTES).build());
+                .bucket(bucket).object(material.getObjectKey()).expiry(10,TimeUnit.MINUTES)
+                .extraQueryParams(java.util.Map.of("response-content-disposition","attachment",
+                        "response-content-type","application/octet-stream")).build());
     }
 }

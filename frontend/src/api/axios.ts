@@ -19,7 +19,11 @@ api.interceptors.response.use(response => response, (error: unknown) => {
   if (!axios.isAxiosError(error)) return Promise.reject(new ApiError('Не удалось выполнить запрос.'));
   const status = error.response?.status;
   const isAuth = /\/auth\/(login|register)$/.test(error.config?.url ?? '');
-  if (status === 401 && !isAuth) setToken(null);
+  const currentToken = getToken();
+  if (status === 401 && !isAuth && currentToken &&
+      error.config?.headers.Authorization === `Bearer ${currentToken}`) {
+    setToken(null);
+  }
   const message = status === 401 ? (isAuth ? 'Проверьте email и пароль.' : 'Сессия завершена. Войдите снова.')
     : status === 403 ? 'У вас нет доступа к этому действию.'
     : status === 404 ? 'Запрашиваемые данные не найдены.'

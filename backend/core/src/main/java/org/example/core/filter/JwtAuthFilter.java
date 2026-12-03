@@ -23,7 +23,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String header = request.getHeader("Authorization");
         if (header != null) {
             try {
-                if (!header.startsWith("Bearer ") || !jwtService.isValid(header.substring(7))) {
+                if (!header.startsWith("Bearer ")) {
                     response.sendError(401, "Недействительный JWT"); return;
                 }
                 var user = userDetailsService.loadUserByUsername(jwtService.extractEmail(header.substring(7)));

@@ -10,7 +10,7 @@ import {useAuth} from '../context/AuthContext';
 import {useExamTimer} from '../hooks/useRealtime';
 import {PageHeading,useRouteId,InvalidId,Loading,QueryError} from '../components/Page';
 import {ErrorMessage} from '../components/Feedback';
-export function ExamPage(){const id=useRouteId('examId');return id ? <Exam id={id}/> : <InvalidId/>;}
+export function ExamPage(){const id=useRouteId('examId');return id ? <Exam key={id} id={id}/> : <InvalidId/>;}
 function Exam({id}:{id:number}){
  const navigate=useNavigate(),{user}=useAuth();const [attemptId,setAttemptId]=useState<number|null>(null),[answers,setAnswers]=useState<Record<number,string>>({});
  const exam=useQuery({queryKey:['exams',id],queryFn:()=>contentApi.exam(id)});

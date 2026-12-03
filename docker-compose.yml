@@ -24,12 +24,10 @@ services:
         max-file: '3'
   mongodb:
     image: mongo:8
-    ports:
-    - 127.0.0.1:27017:27017
     volumes:
     - mongodata:/data/db
     networks:
-    - smartedu
+    - notification_store
     restart: unless-stopped
     logging:
       driver: json-file
@@ -178,6 +176,7 @@ services:
     ports:
     - 127.0.0.1:8081:8081
     networks:
+    - notification_store
     - smartedu
     restart: unless-stopped
     logging:
@@ -197,7 +196,7 @@ services:
       DOCKER_HOST: unix:///var/run/docker.sock
     volumes:
     - type: bind
-      source: /var/run/docker.sock
+      source: ${SMARTEDU_EXECUTOR_SOCKET:-/run/smartedu-executor/docker.sock}
       target: /var/run/docker.sock
       bind:
         create_host_path: false
@@ -224,6 +223,8 @@ services:
   frontend:
     build:
       context: ./frontend
+      secrets:
+      - frontend_env
     ports:
     - 127.0.0.1:4173:80
     depends_on:
@@ -276,9 +277,18 @@ services:
     command:
     - docker pull python:3.13-alpine && docker pull eclipse-temurin:25-jdk-alpine && docker pull gcc:15
     volumes:
-    - /var/run/docker.sock:/var/run/docker.sock
+    - type: bind
+      source: ${SMARTEDU_EXECUTOR_SOCKET:-/run/smartedu-executor/docker.sock}
+      target: /var/run/docker.sock
+      bind:
+        create_host_path: false
     restart: on-failure
+secrets:
+  frontend_env:
+    file: ./frontend/.env
 networks:
+  notification_store:
+    internal: true
   smartedu:
     driver: bridge
 volumes:

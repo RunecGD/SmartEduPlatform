@@ -99,14 +99,13 @@ public class ExamWebSocketAuthInterceptor
 
         try {
 
-            if (!jwtService.isValid(token)) {
-                throw new AccessDeniedException(
-                        "JWT недействителен"
-                );
+            var claims = jwtService.verifiedClaims(token);
+            var attributes = accessor.getSessionAttributes();
+            if (attributes == null || claims.getExpiration() == null) {
+                throw new AccessDeniedException("Нет срока действия сессии");
             }
-
-            String email =
-                    jwtService.extractEmail(token);
+            attributes.put("examTokenExpiresAt", claims.getExpiration().getTime());
+            String email = claims.getSubject();
 
             UserDetails userDetails =
                     userDetailsService.loadUserByUsername(
@@ -149,6 +148,12 @@ public class ExamWebSocketAuthInterceptor
             throw new AccessDeniedException(
                     "WebSocket не авторизован"
             );
+        }
+
+        var attributes = accessor.getSessionAttributes();
+        if (attributes == null || !(attributes.get("examTokenExpiresAt") instanceof Long expiresAt)
+                || expiresAt <= System.currentTimeMillis()) {
+            throw new AccessDeniedException("Сессия истекла");
         }
 
         String destination =
