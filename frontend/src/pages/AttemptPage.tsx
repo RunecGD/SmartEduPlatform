@@ -72,7 +72,7 @@ function Attempt({id}: { id: number }) {
         manual.mutate(draft);
     };
     return <>
-        <PageHeading eyebrow="ЭКЗАМЕНАЦИОННАЯ РАБОТА" title={exam.data?.title || "Работа по экзамену"}
+        <PageHeading title={exam.data?.title || "Работа по экзамену"}
                      description={statusLabel(data.status)}>
             <Button variant="outline" disabled={query.isFetching || busy || !!draft}
                     onClick={() => void query.refetch()}><RefreshCw/>Обновить</Button>

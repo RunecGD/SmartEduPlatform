@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { Cover, Avatar } from '../components/Identity';
+import { useAuth } from '../context/AuthContext';
 import { Users, ArrowRight } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { managementApi } from '../api/management';
@@ -8,14 +10,17 @@ import { PageHeading, Loading, QueryError, useRouteId, InvalidId, Back, numberLa
 import { Unavailable } from '../components/Feedback';
 import type { StudentResults } from '../types/management';
 export function GroupsPage() {
+  const {user} = useAuth();
   const query = useQuery({ queryKey: ['groups'], queryFn: managementApi.groups });
   if (query.isLoading) return <Loading/>;
   if (query.error) return <QueryError error={query.error} retry={() => void query.refetch()}/>;
-  return <><PageHeading eyebrow="КУРАТОРУ" title="Мои группы" description="Прогресс и результаты учеников ваших групп."/>
+  return <><PageHeading title={user?.role === 'ADMIN' ? 'Учебные группы' : 'Мои группы'}/>
     {!query.data?.length ? <Unavailable title="Группы ещё не назначены" message="Администратор может назначить вас куратором и добавить учеников."/> :
-      <div className="course-grid">{query.data.map(group => <Link key={group.id} className="course-card" to={`/groups/${group.id}/results`}>
-        <div className="course-card-top"><span className="course-icon"><Users/></span><span className="status-tag">{group.students.length} учеников</span></div>
-        <h2>{group.name}</h2><p>Куратор: {group.curatorName}</p><div className="course-card-footer">Посмотреть результаты <ArrowRight size={18}/></div>
+      <div className="course-list">{query.data.map(group => <Link key={group.id} className="course-line" to={`/groups/${group.id}/results`}>
+        <Cover id={group.id}/>
+        <div><h2>{group.name}</h2><small>Куратор · {group.curatorName}</small></div>
+        <span className="label"><Users size={18}/>{group.students.length} учеников</span>
+        <span className="label">Результаты <ArrowRight size={18}/></span>
       </Link>)}</div>}</>;
 }
 export function ResultsPage({ group = false }: { group?: boolean }) {
@@ -36,7 +41,7 @@ function Results({ id, group }: { id: number; group: boolean }) {
     .sort((a,b)=>(a.attempt.finishedAt ?? '').localeCompare(b.attempt.finishedAt ?? ''));
   const title = group ? groups.data?.find(g => g.id === id)?.name : students[0]?.courses[0]?.progress.courseTitle;
   return <><Back to={group ? '/groups' : `/courses/${id}`}>{group ? 'К группам' : 'К курсу'}</Back>
-    <PageHeading eyebrow="РЕЗУЛЬТАТЫ УЧЕНИКОВ" title={title || (group ? 'Результаты группы' : 'Результаты курса')} description={group ? 'Все курсы учеников этой группы.' : 'Прогресс и экзамены только по этому курсу.'}/>
+    <PageHeading title={[group ? 'Результаты группы' : 'Результаты курса', title].filter(Boolean).join(' · ')}/>
     <section className="panel mb-6"><div className="section-heading"><h2>Ожидают проверки</h2><span className="status-tag">{pending.length}</span></div>
       <p className="text-sm text-muted-foreground mb-3">{group ? 'Отправленные работы учеников этой группы. Проверяет преподаватель соответствующего курса.' : 'Все отправленные, но ещё не проверенные работы этого курса.'}</p>
       {!pending.length ? <p>Непроверенных экзаменов нет.</p> : <div className="table-scroll"><table className="management-table"><thead><tr><th>Ученик</th><th>Курс</th><th>Экзамен</th><th>Отправлен</th><th>Работа</th></tr></thead><tbody>
@@ -49,7 +54,7 @@ function Results({ id, group }: { id: number; group: boolean }) {
       <div className="space-y-5">{filtered.map(student => <StudentCard key={student.userId} student={student}/>)}</div>}</>;
 }
 function StudentCard({ student }: { student: StudentResults }) {
-  return <section className="panel"><div className="section-heading"><div><h2>{student.fullName}</h2><p className="text-sm text-muted-foreground">{student.email}</p></div></div>
+  return <section className="panel student-card"><div className="section-heading"><Avatar name={student.fullName}/><div><h2>{student.fullName}</h2><p className="text-sm text-muted-foreground">{student.email}</p></div></div>
     {!student.courses.length && <p className="text-muted-foreground">Пока не записан на курсы.</p>}
     {student.courses.map(({ progress, attempts }) => <div key={progress.courseId} className="result-course">
       <div className="section-heading"><h3>{progress.courseTitle}</h3><span>{numberLabel(progress.progressPercent, '%')}</span></div>

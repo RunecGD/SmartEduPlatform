@@ -13,8 +13,8 @@ import type { Role, UserResponse, CourseResponse, CourseStatus } from '../types/
 
 export function AdminPage() {
   const [section, setSection] = useState<'users' | 'groups' | 'courses'>('users');
-  return <><PageHeading eyebrow="АДМИНИСТРАТОРУ" title="Управление платформой" description="Пользователи, учебные группы и курсы."/>
-    <nav aria-label="Разделы управления" className="flex flex-wrap gap-2 mb-6">{([['users','Пользователи'],['groups','Группы'],['courses','Курсы']] as const).map(([key,label]) => <Button key={key} variant={section === key ? 'default' : 'outline'} aria-pressed={section === key} onClick={() => setSection(key)}>{label}</Button>)}</nav>
+  return <><PageHeading title="Управление платформой"/>
+    <nav aria-label="Разделы управления" className="tabs mb-6">{([['users','Пользователи'],['groups','Группы'],['courses','Курсы']] as const).map(([key,label]) => <button type="button" key={key} aria-pressed={section === key} onClick={() => setSection(key)}>{label}</button>)}</nav>
     {section === 'users' ? <UsersPanel/> : section === 'groups' ? <GroupsPanel/> : <CoursesPanel/>}</>;
 }
 function useAdminUsers() { return useQuery({queryKey: ['admin','users'], queryFn: managementApi.users}); }
@@ -34,7 +34,7 @@ function UserEditor({user}: {user: UserResponse}) {
   const [name, setName] = useState(user.fullName), [role, setRole] = useState<Role>(user.role), [enabled, setEnabled] = useState(user.isEnabled ?? true);
   const mutation = useMutation({mutationFn: () => managementApi.updateUser(user.id, {fullName: name.trim(), role, isEnabled: enabled}), onSuccess: () => {void cache.invalidateQueries({queryKey:['admin']}); void cache.invalidateQueries({queryKey:['groups']}); toast.success('Пользователь обновлён');}});
   const self = current?.id === user.id;
-  return <form className="panel" onSubmit={e => {e.preventDefault(); mutation.mutate();}}><p className="text-sm text-muted-foreground mb-3">{user.email}{self ? ' · Ваш аккаунт' : ''}</p><div className="management-form">
+  return <form className="user-editor" onSubmit={e => {e.preventDefault(); mutation.mutate();}}><p className="text-sm text-muted-foreground mb-3">{user.email}{self ? ' · Ваш аккаунт' : ''}</p><div className="management-form">
     <label>Имя<Input value={name} onChange={e => setName(e.target.value)} maxLength={100} required/></label>
     <label>Роль<select className="management-select" value={role} onChange={e => setRole(e.target.value as Role)} disabled={self}>{Object.entries(roleNames).map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select></label>
     <label className="checkbox-label"><input type="checkbox" checked={enabled} disabled={self} onChange={e => setEnabled(e.target.checked)}/>Активен</label>

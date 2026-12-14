@@ -1,18 +1,99 @@
+import { ArrowRight, ArrowUpRight, BookOpen, CircleCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { BookOpen, CheckCircle2, ClipboardCheck } from 'lucide-react';
-import { Progress } from '@/components/ui/progress';
+import { Tabs } from 'radix-ui';
 import { Button } from '@/components/ui/button';
+import { Progress } from '@/components/ui/progress';
 import { useProgress } from '../hooks/useApi';
 import { useAuth } from '../context/AuthContext';
 import { PageHeading, Loading, QueryError, numberLabel, statusLabel, dateLabel } from '../components/Page';
+import { Cover, lastLesson } from '../components/Identity';
 import { Unavailable } from '../components/Feedback';
-export function ProgressPage(){const {user}=useAuth();return user ? <StudentProgress userId={user.id}/> : <Unavailable title="Профиль недоступен"/>;}
-function StudentProgress({userId}: {userId:number}){
- const query=useProgress(userId);const {user}=useAuth();
- if(query.isLoading)return <Loading/>;if(query.error)return <QueryError error={query.error} retry={()=>void query.refetch()}/>;
- const courses=query.data ?? [];const completed=courses.some(c=>c.completedLessons===null) ? null : courses.reduce((sum,c)=>sum+c.completedLessons!,0);const total=courses.some(c=>c.totalLessons===null) ? null : courses.reduce((sum,c)=>sum+c.totalLessons!,0);
- let last:{courseId:number;id:number;title:string}|null=null;
- try {last=JSON.parse(localStorage.getItem('smartedu.lastLesson.'+user?.id)||'null');} catch { /* No saved lesson on this device. */ }
- return <div className="learning-home"><aside className="course-outline"><h2>Личный кабинет</h2><Link to="/student/progress" aria-current="page">Моё обучение</Link><Link to="/courses">Каталог</Link><Link to="/profile">Профиль</Link></aside><div><PageHeading title="Моё обучение"/>
- {last && courses.some(c=>c.courseId===last.courseId) && <section className="resume-course"><div><small>Продолжить обучение</small><h2>{last.title}</h2></div><Button asChild><Link to={`/courses/${last.courseId}/lessons/${last.id}`}>Продолжить урок →</Link></Button></section>}{!courses.length ? <Unavailable title="Начните с первого курса" message="После записи на курс здесь появится ваш прогресс."/> : <><div className="stats-grid"><div className="stat-card"><BookOpen/><span>Курсы</span><strong>{courses.length}</strong></div><div className="stat-card"><CheckCircle2/><span>Завершённые уроки</span><strong>{numberLabel(completed)} <small>/ {numberLabel(total)}</small></strong></div><div className="stat-card"><ClipboardCheck/><span>Попытки в отчёте</span><strong>{courses.reduce((n,c)=>n+(c.exams?.length??0),0)}</strong></div></div><div className="space-y-6">{courses.map(course=><section className="panel" key={course.courseId}><div className="section-heading"><Link to={`/courses/${course.courseId}`}><h2>{course.courseTitle || 'Курс'}</h2></Link><strong>{numberLabel(course.progressPercent,'%')}</strong></div><Progress value={course.progressPercent == null ? null : Math.max(0,Math.min(100,course.progressPercent))} aria-label="Прогресс курса"/><p className="text-sm text-muted-foreground mt-3">Пройдено уроков: {numberLabel(course.completedLessons)} из {numberLabel(course.totalLessons)}</p>{!!course.exams?.length && <div className="report-list"><h3>Попытки экзаменов</h3>{course.exams.map((exam,index)=><div key={`${exam.examId}:${index}`} className="report-row"><span>{exam.examTitle || 'Экзамен'}</span><span>{statusLabel(exam.status)}</span><strong>{numberLabel(exam.score)} баллов</strong></div>)}</div>}{!!course.lessons?.length && <details className="mt-5"><summary className="cursor-pointer text-sm">Уроки курса</summary><div className="report-list">{course.lessons.map(lesson=><div className="report-row" key={lesson.lessonId}><span>{lesson.lessonTitle || 'Урок'}</span><span>{lesson.completedAt ? dateLabel(lesson.completedAt) : 'Не пройден'}</span><span>{numberLabel(lesson.score)} баллов</span></div>)}</div></details>}</section>)}</div></>}</div></div>;
+import type { StudentProgressResponse } from '../types/core';
+
+export function ProgressPage() {
+  const {user} = useAuth();
+  return user ? <StudentProgress userId={user.id}/> : <Unavailable title="Профиль недоступен"/>;
+}
+
+function CourseRow({course}: {course: StudentProgressResponse}) {
+  const path = '/courses/' + course.courseId;
+  return <article className="learning-row">
+    <div className="course-line">
+      <Link to={path} className="course-name">
+        <Cover id={course.courseId}/>
+        <h2>{course.courseTitle || 'Курс'}</h2>
+      </Link>
+      <div className="course-progress">
+        <div><span>{numberLabel(course.completedLessons)} из {numberLabel(course.totalLessons)} уроков</span>
+          <strong>{numberLabel(course.progressPercent,'%')}</strong>
+        </div>
+        {course.progressPercent != null && <Progress aria-label="Прогресс курса" value={Math.max(0, Math.min(100, course.progressPercent))}/>}
+      </div>
+      <Button variant="outline" asChild><Link aria-label={'Открыть курс ' + course.courseTitle} to={path}><ArrowUpRight/></Link></Button>
+    </div>
+    {!!course.lessons?.length && <details className="report-list">
+      <summary>Уроки курса</summary>
+      {course.lessons.map(lesson => <div className="report-row" key={lesson.lessonId}>
+        <Link to={path + '/lessons/' + lesson.lessonId}>{lesson.lessonTitle || 'Урок'}</Link>
+        <span>{lesson.completedAt ? dateLabel(lesson.completedAt) : 'Не пройден'}</span>
+        {lesson.score != null && <span>{lesson.score} баллов</span>}
+      </div>)}
+    </details>}
+  </article>;
+}
+
+function StudentProgress({userId}: {userId:number}) {
+  const query = useProgress(userId);
+  if (query.isLoading) return <Loading/>;
+  if (query.error) return <QueryError error={query.error} retry={() => void query.refetch()}/>;
+  const courses = query.data ?? [];
+  const completed = courses.reduce((sum,c) => sum + (c.completedLessons ?? 0), 0);
+  const total = courses.reduce((sum,c) => sum + (c.totalLessons ?? 0), 0);
+  const hasTotals = courses.every(c => c.totalLessons != null && c.completedLessons != null);
+  const exams = courses.flatMap(course => (course.exams ?? []).map(exam => ({course,exam})));
+  const last = lastLesson(userId);
+  const current = courses.find(c => c.courseId === last?.courseId);
+  const resume = current ?? courses.find(c => c.totalLessons && c.completedLessons !== c.totalLessons);
+
+  return <>
+    <PageHeading title="Моё обучение">
+      {hasTotals && total > 0 && <span className="label"><CircleCheck size={18}/>Пройдено {completed} из {total} уроков</span>}
+    </PageHeading>
+    {resume && <section className="resume-course">
+      <Cover id={resume.courseId}/>
+      <div>
+        <Link to={'/courses/' + resume.courseId}><BookOpen size={19}/>{current ? resume.courseTitle || 'Курс' : 'Программа курса'}
+          {resume.completedLessons != null && resume.totalLessons != null &&
+            <span>Пройдено {resume.completedLessons} из {resume.totalLessons}</span>}
+        </Link>
+        <h2>{current && last ? last.title : resume.courseTitle || 'Мой курс'}</h2>
+        <Button asChild><Link to={current && last ? `/courses/${current.courseId}/lessons/${last.id}` : '/courses/' + resume.courseId}>
+          {current ? 'Продолжить урок' : 'Открыть курс'}<ArrowRight/>
+        </Link></Button>
+      </div>
+    </section>}
+    {!courses.length ? <div className="empty-start">
+      <Unavailable title="Начните с первого курса" message="После записи на курс здесь появится ваш прогресс."/>
+      <Button asChild><Link to="/courses">Каталог курсов<ArrowRight/></Link></Button>
+    </div> : <Tabs.Root defaultValue="courses">
+      <Tabs.List className="tabs" aria-label="Моё обучение">
+        <Tabs.Trigger value="courses">Курсы <small>{courses.length}</small></Tabs.Trigger>
+        <Tabs.Trigger value="exams">Экзамены <small>{exams.length}</small></Tabs.Trigger>
+      </Tabs.List>
+      <Tabs.Content value="courses">
+        {courses.map(course => <CourseRow key={course.courseId} course={course}/>)}
+      </Tabs.Content>
+      <Tabs.Content value="exams">
+        {!exams.length ? <p className="my-6">Попыток экзаменов пока нет.</p> :
+          <div className="table-scroll"><table className="management-table">
+            <thead><tr><th>Экзамен</th><th>Курс</th><th>Статус</th><th>Баллы</th></tr></thead>
+            <tbody>{exams.map(({course,exam},index) => <tr key={exam.examId + '-' + index}>
+              <td><Link to={'/exams/' + exam.examId}>{exam.examTitle || 'Экзамен'}</Link></td>
+              <td><Link to={'/courses/' + course.courseId}>{course.courseTitle || 'Курс'}</Link></td>
+              <td>{statusLabel(exam.status)}</td><td>{numberLabel(exam.score)}</td>
+            </tr>)}</tbody>
+          </table></div>}
+      </Tabs.Content>
+    </Tabs.Root>}
+  </>;
 }
