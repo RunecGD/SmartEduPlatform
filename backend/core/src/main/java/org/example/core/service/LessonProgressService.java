@@ -48,7 +48,19 @@ public class LessonProgressService {
                         .lesson(lesson)
                         .build());
 
-        if (progress.getCompletedAt() == null) progress.setCompletedAt(Instant.now());
+        if (progress.getCompletedAt() == null) {
+            if (lesson.getType() == org.example.core.dto.enums.LessonType.CODE) {
+                entityManager.lock(lesson, jakarta.persistence.LockModeType.PESSIMISTIC_READ);
+                var passed = entityManager.createNativeQuery("""
+                    SELECT r.id FROM practice_run r JOIN practice_suite s USING(revision)
+                    WHERE s.lesson_id=:lesson AND r.student_id=:student AND r.passed=r.total
+                    FOR SHARE OF r
+                    """).setParameter("lesson",lesson.getId()).setParameter("student",student.getId()).getResultList();
+                if (passed.isEmpty()) throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.CONFLICT, "Пройдите все тесты задания");
+            }
+            progress.setCompletedAt(Instant.now());
+        }
         // Оценку назначает сервер. Клиентский score не изменяет сохраненную оценку.
         lessonProgressRepository.save(progress);
 
@@ -62,7 +74,7 @@ public class LessonProgressService {
         enrollmentRepository.save(enrollment);
 
         return new LessonProgressResponse(progress.getId(), enrollment.getId(),
-                req.lessonId(), progress.getCompletedAt(), progress.getScore());
+                req.lessonId(), lesson.getTitle(), progress.getCompletedAt(), progress.getScore());
     }
 
     private User currentUser() {

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { BookOpen, Code2, Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -24,10 +24,8 @@ export function AuthPage({register = false}: {register?: boolean}) {
   });
   if (auth.token) return <Navigate to="/courses" replace/>;
   return <div className="auth-page">
-    <aside className="auth-story"><Brand/><div className="story-main"><div className="eyebrow"><span/> ПРОСТРАНСТВО ДЛЯ РОСТА</div><h1>Знания.<br/>Практика.<br/><span>Ваш следующий шаг.</span></h1><p>Учитесь в своём темпе.<br/>Применяйте знания и двигайтесь дальше.</p><div className="story-features"><div><BookOpen/><span>От первого урока до результата</span></div><div><Code2/><span>Практика в одном пространстве</span></div></div></div><div className="story-footer"><span>SmartEdu Platform</span><span>Учиться. Создавать. Расти.</span></div></aside>
-    <main className="auth-main"><header className="auth-top"><span className="mobile-brand"><Brand/></span><span className="top-caption">ВАШЕ ОБУЧЕНИЕ НАЧИНАЕТСЯ ЗДЕСЬ</span><ThemeToggle/></header>
-      <div className="auth-form-wrap"><div className="form-overline">{register ? 'НОВЫЙ АККАУНТ' : 'С ВОЗВРАЩЕНИЕМ'}</div><h2>{register ? 'Начните свой путь' : 'Войдите в SmartEdu'}</h2><p className="form-intro">{register ? 'Создайте аккаунт для доступа к обучению.' : 'Продолжите обучение с того места, где остановились.'}</p>
-      <div className="auth-tabs"><Link className={!register ? 'active' : ''} to="/login">Вход</Link><Link className={register ? 'active' : ''} to="/register">Регистрация</Link></div>
+    <main className="auth-main"><header className="auth-top"><Brand/><ThemeToggle/></header>
+      <div className="auth-form-wrap"><h2>{register ? 'Создать аккаунт' : 'Вход в SmartEdu'}</h2><p className="form-intro">{register ? 'Регистрация ученика' : 'Учебный кабинет'}</p>
       <form onSubmit={submit} noValidate>
         {register && <div className="field"><Label htmlFor="fullName">ФИО</Label><Input id="fullName" autoComplete="name" placeholder="Иван Иванов" aria-invalid={!!form.formState.errors.fullName} aria-describedby="name-error" {...form.register('fullName')}/><span id="name-error" className="field-error">{form.formState.errors.fullName?.message}</span></div>}
         <div className="field"><Label htmlFor="email">Email</Label><Input id="email" type="email" autoComplete="email" placeholder="you@example.com" aria-invalid={!!form.formState.errors.email} aria-describedby="email-error" {...form.register('email')}/><span id="email-error" className="field-error">{form.formState.errors.email?.message}</span></div>
@@ -36,7 +34,6 @@ export function AuthPage({register = false}: {register?: boolean}) {
         {!serviceUrls.core && <p className="connection-note" role="status">Вход будет доступен после подключения платформы.</p>}
         <Button className="submit-button" type="submit" disabled={pending || !serviceUrls.core}>{pending && <Loader2 className="animate-spin"/>}{pending ? 'Подождите…' : register ? 'Создать аккаунт' : 'Войти в аккаунт'}</Button>
       </form><p className="auth-switch">{register ? 'Уже учитесь с нами?' : 'Ещё нет аккаунта?'} <Link to={register ? '/login' : '/register'}>{register ? 'Войти' : 'Зарегистрироваться'}</Link></p>
-      <div className="secure-note"><ShieldCheck size={16}/><span>Ваше личное учебное пространство</span></div></div>
-      <footer className="auth-footer"><span>SmartEdu © {new Date().getFullYear()}</span><span>Образование в вашем ритме</span></footer>
+      </div>
     </main></div>;
 }

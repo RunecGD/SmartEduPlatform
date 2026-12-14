@@ -1,3 +1,5 @@
+import {lessonNames,quizSchema} from './LessonModes';
+import {core} from '../api/axios';
 import {useState} from 'react';
 import {Link} from 'react-router-dom';
 import {useQuery,useMutation,useQueryClient} from '@tanstack/react-query';
@@ -24,6 +26,27 @@ function ModuleLessons({id,title,courseId,owner}:{id:number;title:string;courseI
  const [expanded,setExpanded]=useState(false);
  const cache=useQueryClient();const query=useQuery({enabled:expanded,queryKey:['lessons','module',id],queryFn:()=>contentApi.lessons(id)});
  const [name,setName]=useState('');const [content,setContent]=useState('');const [type,setType]=useState<LessonType>('TEXT');
- const add=useMutation({mutationFn:()=>coursesApi.addLesson(id,{title:name.trim(),content,type,orderIndex:nextPosition(query.data)}),onSuccess:()=>{setName('');setContent('');return cache.invalidateQueries({queryKey:['lessons','module',id]});}});
- return <section className="border-t mt-5 pt-5"><h3><button type="button" className="module-toggle" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>{title}<span aria-hidden="true">{expanded ? "−" : "+"}</span></button></h3>{expanded && <div>{query.isLoading && <p role="status">Загрузка уроков…</p>}{query.isSuccess && !query.data.length && <p>Уроки пока не добавлены.</p>}<ErrorMessage error={query.error}/>{query.data?.map(lesson=><Link className="action-row" key={lesson.id} to={`/courses/${courseId}/lessons/${lesson.id}`}>{lesson.title}<span className="text-muted-foreground ml-auto">{lesson.type}</span></Link>)}{owner && query.isSuccess && <form className="space-y-3 mt-4" onSubmit={e=>{e.preventDefault();add.mutate();}}><Input aria-label="Название урока" value={name} onChange={e=>setName(e.target.value)} maxLength={255} placeholder="Название урока" required/><Select value={type} onValueChange={v=>setType(v as LessonType)}><SelectTrigger aria-label="Тип урока"><SelectValue/></SelectTrigger><SelectContent>{(['TEXT','VIDEO','QUIZ','CODE'] as const).map(t=><SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select><Textarea aria-label="Содержание урока" value={content} onChange={e=>setContent(e.target.value)} placeholder="Содержание урока"/><Button type="submit" disabled={add.isPending || !name.trim()}>Добавить урок</Button><ErrorMessage error={add.error}/></form>}</div>}</section>;
+ const [video,setVideo]=useState('');
+ const [questions,setQuestions]=useState([{prompt:'',options:['',''],answer:0,explanation:''}]);
+ const [tests,setTests]=useState<File>();
+ const [language,setLanguage]=useState('python');
+ const [fileError,setFileError]=useState('');
+ const add=useMutation({mutationFn:async()=>{
+   const lesson={title:name.trim(),content:type==='VIDEO'?JSON.stringify({version:1,url:video,notes:content}):type==='QUIZ'?JSON.stringify(quizSchema.parse(questions)):content,type,orderIndex:nextPosition(query.data)};
+   if(type!=='CODE') return coursesApi.addLesson(id,lesson);
+   if(!tests) throw new Error('Выберите файл тестов');
+   let cases:unknown;
+   try {cases=JSON.parse(await tests.text());} catch {setFileError('Проверьте синтаксис JSON.');throw new Error('Некорректный JSON');}
+   return core({url:'/api/v1/practice/modules/'+id+'/lessons',method:'POST',data:{lesson,suite:{language,tests:cases}}});
+ },onSuccess:()=>{setName('');setContent('');setType('TEXT');setVideo('');setQuestions([{prompt:'',options:['',''],answer:0,explanation:''}]);setTests(undefined);setFileError('');return cache.invalidateQueries({queryKey:['lessons','module',id]});}});
+ return <section className="border-t mt-5 pt-5"><h3><button type="button" className="module-toggle" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>{title}<span aria-hidden="true">{expanded ? "−" : "+"}</span></button></h3>{expanded && <div>{query.isLoading && <p role="status">Загрузка уроков…</p>}{query.isSuccess && !query.data.length && <p>Уроки пока не добавлены.</p>}<ErrorMessage error={query.error}/>{query.data?.map(lesson=><Link className="action-row" key={lesson.id} to={`/courses/${courseId}/lessons/${lesson.id}`}>{lesson.title}<span className="text-muted-foreground ml-auto">{lessonNames[lesson.type]}</span></Link>)}{owner && query.isSuccess && <form className={"lesson-author space-y-3 mt-4 author-"+type} onSubmit={e=>{e.preventDefault();add.mutate();}}><Input aria-label="Название урока" value={name} onChange={e=>setName(e.target.value)} maxLength={255} placeholder="Название урока" required/><Select value={type} onValueChange={v=>setType(v as LessonType)}><SelectTrigger aria-label="Тип урока"><SelectValue/></SelectTrigger><SelectContent>{(['TEXT','VIDEO','QUIZ','CODE'] as const).map(t=><SelectItem key={t} value={t}>{lessonNames[t]}</SelectItem>)}</SelectContent></Select>{type==='VIDEO' && <label>Прямая ссылка на видео<Input type="url" pattern="https?://.+" value={video} required onChange={e=>setVideo(e.target.value)}/></label>}
+ {type==='QUIZ' && <fieldset>{questions.map((q,i)=>{
+ const change=(patch:Partial<typeof q>)=>setQuestions(questions.map((v,j)=>j===i?{...v,...patch}:v));
+ return <section className="panel" key={i}><label>Вопрос {i+1}<Input required value={q.prompt} onChange={e=>change({prompt:e.target.value})}/></label>
+ {q.options.map((o,j)=><label className="quiz-choice" key={j}><input type="radio" name={'correct-'+id+'-'+i} aria-label={'Верный ответ '+(j+1)} checked={q.answer===j} onChange={()=>change({answer:j})}/><Input aria-label={'Ответ '+(j+1)} required value={o} onChange={e=>change({options:q.options.map((v,k)=>k===j?e.target.value:v)})}/></label>)}
+ <Button type="button" variant="outline" onClick={()=>change({options:[...q.options,'']})}>Добавить ответ</Button>
+ <label>Объяснение ответа<Input required value={q.explanation} onChange={e=>change({explanation:e.target.value})}/></label></section>})}
+ <Button type="button" variant="outline" onClick={()=>setQuestions([...questions,{prompt:'',options:['',''],answer:0,explanation:''}])}>Добавить вопрос</Button></fieldset>}
+ {type==='TEXT' && <small>Начинайте раздел с ## и его названия. Оглавление появится автоматически.</small>}
+ {type!=='QUIZ' && <Textarea aria-label="Содержание урока" value={content} onChange={e=>setContent(e.target.value)} placeholder={type==='VIDEO'?'Конспект преподавателя. Для перехода к моменту видео начните строку с 02:14.':type==='CODE'?'Условие задания':'Содержание урока'}/>}{type==='CODE' && <fieldset className="space-y-2"><label>Язык решения<select className="management-select" value={language} onChange={e=>setLanguage(e.target.value)}><option value="python">Python</option><option value="java">Java</option><option value="cpp">C++</option></select></label><label>Скрытые тесты в JSON<Input type="file" accept=".json,application/json" required onChange={e=>{setTests(e.target.files?.[0]);setFileError('');}}/></label><pre>{'[{"stdin":"5","expected":"25"}]'}</pre>{fileError && <p role="alert">{fileError}</p>}</fieldset>}<Button type="submit" disabled={add.isPending || !name.trim() || (type==='CODE' && !tests)}>Добавить урок</Button><ErrorMessage error={add.error}/></form>}</div>}</section>;
 }

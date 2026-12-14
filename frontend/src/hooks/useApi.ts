@@ -34,7 +34,7 @@ export const useTopics = (id: number) => useQuery({queryKey: ['forum','course',i
 export const useTopic = (id: number) => useQuery({queryKey: ['forum','topic',id], queryFn: ({signal}) => forumApi.topic(id,signal)});
 export const useCreateTopic = (id: number) => useCoreMutation((data: ForumTopicRequest) => forumApi.createTopic(id,data),'forum');
 export const useCreatePost = (id: number) => useCoreMutation((data: ForumPostRequest) => forumApi.createPost(id,data),'forum');
-export const useProgress = (id: number) => useQuery({queryKey: ['progress',id], queryFn: ({signal}) => learningApi.progress(id,signal)});
+export const useProgress = (id: number) => useQuery({enabled:id>0,queryKey: ['progress',id], queryFn: ({signal}) => learningApi.progress(id,signal)});
 export const useAnalytics = (id: number) => useQuery({queryKey: ['analytics',id], queryFn: ({signal}) => learningApi.analytics(id,signal)});
 export const useAsk = (id: number) => useMutation({mutationFn: (data: AskRequest) => learningApi.ask(id,data)});
 export const useExecuteCode = () => useMutation({mutationFn: executionApi.execute});

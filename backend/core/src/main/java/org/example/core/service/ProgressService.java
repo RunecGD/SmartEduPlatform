@@ -136,6 +136,7 @@ public class ProgressService {
                                 item.getId(),
                                 enrollment.getId(),
                                 lesson.getId(),
+                                lesson.getTitle(),
                                 item.getCompletedAt(),
                                 item.getScore()
                         )
@@ -145,6 +146,7 @@ public class ProgressService {
                                 null,
                                 enrollment.getId(),
                                 lesson.getId(),
+                                lesson.getTitle(),
                                 null,
                                 null
                         )

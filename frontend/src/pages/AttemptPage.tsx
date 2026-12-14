@@ -1,9 +1,10 @@
 import {useState} from 'react';
-import {useMutation, useQueryClient} from '@tanstack/react-query';
+import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {RefreshCw} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {Textarea} from '@/components/ui/textarea';
+import {contentApi} from '../api/content';
 import {useAttempt} from '../hooks/useApi';
 import {examsApi, type ExamGradeRequest} from '../api/exams';
 import type {ExamAttemptResponse} from '../types/core';
@@ -26,6 +27,8 @@ export function AttemptPage() {
 
 function Attempt({id}: { id: number }) {
     const query = useAttempt(id);
+    const examId = query.data?.examId;
+    const exam = useQuery({queryKey:['exam-title',examId],enabled:!!examId,queryFn:()=>contentApi.exam(examId!)});
     const client = useQueryClient();
     const [draft, setDraft] = useState<ExamGradeRequest[] | null>(null);
     const [validation, setValidation] = useState('');
@@ -69,7 +72,7 @@ function Attempt({id}: { id: number }) {
         manual.mutate(draft);
     };
     return <>
-        <PageHeading eyebrow={`ЭКЗАМЕН #${data.examId}`} title={`Работа #${data.attemptId}`}
+        <PageHeading eyebrow="ЭКЗАМЕНАЦИОННАЯ РАБОТА" title={exam.data?.title || "Работа по экзамену"}
                      description={statusLabel(data.status)}>
             <Button variant="outline" disabled={query.isFetching || busy || !!draft}
                     onClick={() => void query.refetch()}><RefreshCw/>Обновить</Button>

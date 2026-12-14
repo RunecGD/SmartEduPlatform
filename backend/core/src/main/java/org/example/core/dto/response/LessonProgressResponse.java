@@ -6,6 +6,7 @@ public record LessonProgressResponse(
         Long id,
         Long enrollmentId,
         Long lessonId,
+        String lessonTitle,
         Instant completedAt,
         Integer score
 ) {}

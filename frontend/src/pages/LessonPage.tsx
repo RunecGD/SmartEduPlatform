@@ -1,4 +1,6 @@
-import {useState} from 'react';
+import {PracticeLesson} from '../components/PracticeLesson';
+import {lessonNames,LessonNav,Reading,VideoLesson,Quiz} from '../components/LessonModes';
+import {useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {useQuery,useMutation,useQueryClient} from '@tanstack/react-query';
 import {Sparkles,FileText} from 'lucide-react';
@@ -9,7 +11,7 @@ import {toast} from 'sonner';
 import {contentApi} from '../api/content';
 import {materialsApi} from '../api/materials';
 import {managementApi} from '../api/management';
-import {useCompleteLesson,useAsk,useCreateExam,useGenerateExam,useCourse} from '../hooks/useApi';
+import {useProgress,useCompleteLesson,useAsk,useCreateExam,useGenerateExam,useCourse} from '../hooks/useApi';
 import {useAuth} from '../context/AuthContext';
 import {PageHeading,Loading,QueryError,useRouteId,InvalidId,Back} from '../components/Page';
 import {ErrorMessage} from '../components/Feedback';
@@ -20,6 +22,7 @@ function Lesson({id,courseId}:{id:number;courseId:number}){
  const materials=useQuery({queryKey:['materials',id],queryFn:()=>contentApi.materials(id)});
  const exams=useQuery({queryKey:['exams','lesson',id],queryFn:()=>contentApi.exams(id)});
  const aiStatus=useQuery({queryKey:['ai-status',id],queryFn:()=>managementApi.aiStatus(id),refetchInterval:query=>(query.state.data?.pendingCount || query.state.data?.retryingCount) ? 5000 : false});
+ const progress=useProgress(user?.role==='STUDENT'?user.id:0);
  const complete=useCompleteLesson(),ask=useAsk(id),createExam=useCreateExam(id),generate=useGenerateExam();
  const upload=useMutation({mutationFn:(file:File)=>materialsApi.upload(id,file),onSuccess:()=>{void cache.invalidateQueries({queryKey:['materials',id]});void cache.invalidateQueries({queryKey:['ai-status',id]});toast.success('Материал загружен; подготовка для AI выполняется в фоне');}});
  const download=useMutation({mutationFn:materialsApi.download});
@@ -27,9 +30,24 @@ function Lesson({id,courseId}:{id:number;courseId:number}){
  const owner=user?.role==='ADMIN' || (user?.role==='TEACHER' && course.data?.teacherId===user.id);
  const canAsk=user?.role==='STUDENT' || owner;
  const ready=(aiStatus.data?.readyCount ?? 0)>0;
+ useEffect(()=>{window.scrollTo(0,0);if(user && lesson.data)localStorage.setItem('smartedu.lastLesson.'+user.id, JSON.stringify({courseId,id,title:lesson.data.title}));},[courseId,id,user,lesson.data]);
  if(lesson.isLoading)return <Loading/>;if(lesson.error)return <QueryError error={lesson.error} retry={()=>void lesson.refetch()}/>;if(!lesson.data)return null;
- return <><Back to={`/courses/${courseId}`}>К курсу</Back><PageHeading eyebrow={lesson.data.type} title={lesson.data.title}/>
- <section className="panel"><p className="prose-text whitespace-pre-wrap">{lesson.data.content || 'Содержание пока не добавлено.'}</p>{lesson.data.type==='CODE' && <Button asChild className="mt-4"><Link to="/code">Открыть редактор кода</Link></Button>}{user?.role==='STUDENT' && <Button className="mt-5" disabled={complete.isPending} onClick={()=>complete.mutate({lessonId:id},{onSuccess:()=>toast.success('Урок завершён')})}>Завершить урок</Button>}<ErrorMessage error={complete.error}/></section>
+ const {type,title:lessonTitle,content}=lesson.data;
+ const completed=complete.isSuccess || !!progress.data?.find(c=>c.courseId===courseId)?.lessons?.some(l=>l.lessonId===id && l.completedAt);
+ const locked=completed || complete.isPending || !progress.isSuccess;
+ const finish=()=>!locked && complete.mutate({lessonId:id},{onSuccess:()=>toast.success('Урок завершён')});
+ return <div className={'lesson-view mode-'+type}><Back to={`/courses/${courseId}`}>{course.data?.title||'К курсу'}</Back>
+ <div className="lesson-spread"><aside><LessonNav courseId={courseId} id={id} outline/></aside><div className="lesson-column" key={id}>
+ <PageHeading title={lessonTitle} description={lessonNames[type]}/>
+ {type==='TEXT' && <Reading content={content||''} storageKey={`smartedu.read.${user?.id}.${id}`}/>}
+ {type==='VIDEO' && <VideoLesson content={content||''}/>}
+ {type==='QUIZ' && <Quiz content={content||''}/>}
+ {type==='CODE' && <div className="practice-grid"><article className="reader"><h2>Задание</h2><p className="prose-text">{content}</p></article><PracticeLesson lessonId={id} owner={owner} student={user?.role==='STUDENT'} completed={completed} completing={locked} onComplete={finish}/></div>}
+ {user?.role==='STUDENT' && type!=='CODE' && <Button className="mt-5" disabled={locked} onClick={finish}>{completed?'Урок завершён':'Завершить урок'}</Button>}
+ {progress.isError && <Button variant="outline" onClick={()=>void progress.refetch()}>Повторить загрузку прогресса</Button>}
+ <ErrorMessage error={complete.error}/>
+ <LessonNav courseId={courseId} id={id}/>
+ {(owner || !!materials.data?.length || materials.isError) && <details className="lesson-support"><summary>Материалы и помощь</summary>
  <section className="panel mt-5"><h2><FileText size={20}/>Материалы</h2><ErrorMessage error={materials.error || download.error || upload.error}/>
  {materials.isLoading ? <p>Загружаем материалы…</p> : materials.isSuccess && !materials.data.length && <p className="text-muted-foreground">Материалы ещё не загружены.</p>}
  {materials.data?.map(m=><div key={m.id} className="action-row"><span>{m.fileName}</span><Button variant="outline" disabled={download.isPending} onClick={()=>download.mutate(m.id)}>Получить ссылку</Button></div>)}
@@ -43,10 +61,11 @@ function Lesson({id,courseId}:{id:number;courseId:number}){
  <form className="space-y-3" onSubmit={e=>{e.preventDefault();ask.mutate({question:question.trim()});}}><Textarea aria-label="Вопрос AI-помощнику" placeholder="Например: объясни тему на простом примере" value={question} onChange={e=>setQuestion(e.target.value)} maxLength={10000} required disabled={ask.isPending}/><Button type="submit" disabled={ask.isPending || !ready || !question.trim()}><Sparkles size={16}/>{ask.isPending ? 'Готовим ответ…' : 'Спросить AI'}</Button></form><ErrorMessage error={ask.error}/>
  {ask.data && <div className="ai-message" aria-live="polite"><p className="prose-text whitespace-pre-wrap">{ask.data.answer}</p>{!!ask.data.sources?.length && <><h3 className="subheading">Источники</h3><ul className="list-disc pl-5 text-sm">{ask.data.sources.map(source=><li key={source}>{source}</li>)}</ul></>}</div>}
  </section>}
- <section className="panel mt-5"><h2>Экзамены</h2><ErrorMessage error={exams.error || createExam.error || generate.error}/>
+ </details>}
+ {(owner || !!exams.data?.length || exams.isError) && <details className="lesson-support" open={type==='QUIZ'}><summary>Экзамены</summary><section className="panel mt-5"><h2>Экзамены</h2><ErrorMessage error={exams.error || createExam.error || generate.error}/>
  {owner && <><p className="text-sm text-muted-foreground mb-3">AI создаёт вопросы по материалам этого урока. После начала первой попытки заменить вопросы нельзя — создайте новый экзамен.</p><label className="flex items-center gap-3 text-sm mb-4">Вопросов для генерации<Input className="w-24" type="number" min={1} max={20} value={count} onChange={e=>setCount(Number(e.target.value))}/></label></>}
  {exams.isLoading ? <p>Загружаем экзамены…</p> : exams.isSuccess && !exams.data.length && <p className="text-muted-foreground">Экзаменов пока нет.</p>}
  {exams.data?.map(exam=><div key={exam.id} className="action-row flex-wrap gap-3"><Link className="text-primary underline" to={`/exams/${exam.id}`}>{exam.title}</Link><span>{exam.timeLimitMinutes} мин.</span>{owner && <Button variant="outline" disabled={generate.isPending || !ready || !Number.isInteger(count) || count<1 || count>20} onClick={()=>generate.mutate({examId:exam.id,count},{onSuccess:()=>{toast.success('Вопросы сгенерированы — откройте экзамен для просмотра');}})}><Sparkles size={16}/>{generate.isPending && generate.variables?.examId===exam.id ? 'Создаём вопросы…' : 'Создать вопросы с AI'}</Button>}</div>)}
  {owner && <form className="space-y-3 mt-4" onSubmit={e=>{e.preventDefault();createExam.mutate({title:title.trim(),timeLimitMinutes:minutes},{onSuccess:()=>{setTitle('');}});}}><Input aria-label="Название экзамена" value={title} onChange={e=>setTitle(e.target.value)} maxLength={255} placeholder="Название нового экзамена" required/><label className="block text-sm">Время экзамена, минут<Input className="mt-2" type="number" min={1} max={1440} value={minutes} onChange={e=>setMinutes(Number(e.target.value))} required/></label><Button type="submit" disabled={createExam.isPending || !title.trim()}>Создать экзамен</Button></form>}
- </section></>;
+ </section></details>}</div></div></div>;
 }
