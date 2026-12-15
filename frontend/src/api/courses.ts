@@ -9,6 +9,7 @@ export const coursesApi = {
   get: async (courseId: number, signal?: AbortSignal) => courseSchema.parse(await core({ url: `/api/v1/courses/${id(courseId)}`, signal })),
   create: async (data: CourseRequest) => courseSchema.parse(await core({ method: 'POST', url: '/api/v1/courses', data })),
   publish: async (courseId: number) => courseSchema.parse(await core({ method: 'POST', url: `/api/v1/courses/${id(courseId)}/publish` })),
+  unpublish: async (courseId: number) => courseSchema.parse(await core({ method: 'POST', url: `/api/v1/courses/${id(courseId)}/unpublish` })),
   enroll: async (courseId: number) => enrollmentSchema.parse(await core({ method: 'POST', url: `/api/v1/enrollment/${id(courseId)}` })),
   addModule: async (courseId: number, data: CourseModuleRequest) => courseModuleSchema.parse(await core({ method: 'POST', url: `/api/v1/course_modules/${id(courseId)}`, data })),
   addLesson: async <T extends LessonType>(moduleId: number, data: LessonRequest<T>) => lessonSchema.parse(await core({ method: 'POST', url: `/api/v1/lessons/modules/${id(moduleId)}`, data })),

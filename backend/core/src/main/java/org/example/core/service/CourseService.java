@@ -46,6 +46,15 @@ public class CourseService {
 
     @Transactional
     public CourseResponse publishCourse(Long courseId) {
+        return changePublication(courseId, CourseStatus.PUBLISHED);
+    }
+
+    @Transactional
+    public CourseResponse unpublishCourse(Long courseId) {
+        return changePublication(courseId, CourseStatus.DRAFT);
+    }
+
+    private CourseResponse changePublication(Long courseId, CourseStatus target) {
 
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() ->
@@ -54,7 +63,10 @@ public class CourseService {
 
         checkOwner(course);
 
-        course.setStatus(CourseStatus.PUBLISHED);
+        if (course.getStatus() == CourseStatus.ARCHIVED) {
+            throw new IllegalStateException("Нельзя менять публикацию архивного курса");
+        }
+        course.setStatus(target);
 
         return courseMapper.toDto(course);
     }

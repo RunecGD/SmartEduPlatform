@@ -1,3 +1,4 @@
+import { Counter } from '../components/Counter';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -48,7 +49,7 @@ function GroupsPanel() {
   if (query.error || users.error) return <QueryError error={query.error || users.error} retry={() => {void query.refetch(); void users.refetch();}}/>;
   return <><div className="flex justify-between items-center mb-4"><h2 className="text-xl font-semibold">Учебные группы</h2><Button onClick={() => setEditing('new')}>Создать группу</Button></div>
     {editing && <GroupEditor key={editing === 'new' ? 'new' : editing.id} group={editing === 'new' ? undefined : editing} groups={query.data ?? []} users={users.data ?? []} close={() => setEditing(null)}/>}
-    {!query.data?.length && !editing ? <Unavailable title="Групп пока нет" message="Создайте группу, выберите куратора и учеников."/> : <div className="space-y-4">{query.data?.map(group => <section key={group.id} className="panel"><div className="section-heading"><div><h2>{group.name}</h2><p className="text-sm text-muted-foreground">{group.curatorName} · Учеников: {group.students.length}</p></div><Button variant="outline" onClick={() => setEditing(group)}>Изменить</Button></div><Link className="text-primary underline" to={`/groups/${group.id}/results`}>Результаты учеников</Link></section>)}</div>}</>;
+    {!query.data?.length && !editing ? <Unavailable title="Групп пока нет" message="Создайте группу, выберите куратора и учеников."/> : <div className="space-y-4">{query.data?.map(group => <section key={group.id} className="panel group-summary"><div className="section-heading"><div><h2>{group.name}</h2><p className="text-sm text-muted-foreground">{group.curatorName} · Учеников: <Counter value={group.students.length}/></p></div><Button variant="outline" onClick={() => setEditing(group)}>Изменить</Button></div><Link className="text-primary underline" to={`/groups/${group.id}/results`}>Результаты учеников</Link></section>)}</div>}</>;
 }
 function GroupEditor({group, groups, users, close}: {group?:StudyGroup; groups:StudyGroup[]; users:UserResponse[]; close:()=>void}) {
   const cache=useQueryClient();

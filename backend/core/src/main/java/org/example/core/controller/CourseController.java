@@ -43,6 +43,12 @@ public class CourseController {
         return courseService.publishCourse(courseId);
     }
 
+    @PostMapping("/{courseId}/unpublish")
+    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    public CourseResponse unpublish(@PathVariable Long courseId) {
+        return courseService.unpublishCourse(courseId);
+    }
+
     @GetMapping
     public List<CourseResponse> catalog() {
         return courseService.catalog();

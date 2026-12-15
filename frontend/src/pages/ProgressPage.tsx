@@ -1,3 +1,4 @@
+import { Counter } from '../components/Counter';
 import { ArrowRight, ArrowUpRight, BookOpen, CircleCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Tabs } from 'radix-ui';
@@ -24,8 +25,8 @@ function CourseRow({course}: {course: StudentProgressResponse}) {
         <h2>{course.courseTitle || 'Курс'}</h2>
       </Link>
       <div className="course-progress">
-        <div><span>{numberLabel(course.completedLessons)} из {numberLabel(course.totalLessons)} уроков</span>
-          <strong>{numberLabel(course.progressPercent,'%')}</strong>
+        <div><span><Counter value={course.completedLessons}/> из {numberLabel(course.totalLessons)} уроков</span>
+          <strong><Counter value={course.progressPercent} suffix="%"/></strong>
         </div>
         {course.progressPercent != null && <Progress aria-label="Прогресс курса" value={Math.max(0, Math.min(100, course.progressPercent))}/>}
       </div>
@@ -57,14 +58,14 @@ function StudentProgress({userId}: {userId:number}) {
 
   return <>
     <PageHeading title="Моё обучение">
-      {hasTotals && total > 0 && <span className="label"><CircleCheck size={18}/>Пройдено {completed} из {total} уроков</span>}
+      {hasTotals && total > 0 && <span className="label"><CircleCheck size={18}/><span>Пройдено <Counter value={completed}/> из {total} уроков</span></span>}
     </PageHeading>
     {resume && <section className="resume-course">
       <Cover id={resume.courseId}/>
       <div>
         <Link to={'/courses/' + resume.courseId}><BookOpen size={19}/>{current ? resume.courseTitle || 'Курс' : 'Программа курса'}
           {resume.completedLessons != null && resume.totalLessons != null &&
-            <span>Пройдено {resume.completedLessons} из {resume.totalLessons}</span>}
+            <span>Пройдено <Counter value={resume.completedLessons}/> из {resume.totalLessons}</span>}
         </Link>
         <h2>{current && last ? last.title : resume.courseTitle || 'Мой курс'}</h2>
         <Button asChild><Link to={current && last ? `/courses/${current.courseId}/lessons/${last.id}` : '/courses/' + resume.courseId}>
@@ -77,20 +78,20 @@ function StudentProgress({userId}: {userId:number}) {
       <Button asChild><Link to="/courses">Каталог курсов<ArrowRight/></Link></Button>
     </div> : <Tabs.Root defaultValue="courses">
       <Tabs.List className="tabs" aria-label="Моё обучение">
-        <Tabs.Trigger value="courses">Курсы <small>{courses.length}</small></Tabs.Trigger>
-        <Tabs.Trigger value="exams">Экзамены <small>{exams.length}</small></Tabs.Trigger>
+        <Tabs.Trigger value="courses">Курсы <small><Counter value={courses.length}/></small></Tabs.Trigger>
+        <Tabs.Trigger value="exams">Экзамены <small><Counter value={exams.length}/></small></Tabs.Trigger>
       </Tabs.List>
       <Tabs.Content value="courses">
         {courses.map(course => <CourseRow key={course.courseId} course={course}/>)}
       </Tabs.Content>
       <Tabs.Content value="exams">
         {!exams.length ? <p className="my-6">Попыток экзаменов пока нет.</p> :
-          <div className="table-scroll"><table className="management-table">
+          <div className="table-scroll exam-summary"><table className="management-table">
             <thead><tr><th>Экзамен</th><th>Курс</th><th>Статус</th><th>Баллы</th></tr></thead>
             <tbody>{exams.map(({course,exam},index) => <tr key={exam.examId + '-' + index}>
               <td><Link to={'/exams/' + exam.examId}>{exam.examTitle || 'Экзамен'}</Link></td>
               <td><Link to={'/courses/' + course.courseId}>{course.courseTitle || 'Курс'}</Link></td>
-              <td>{statusLabel(exam.status)}</td><td>{numberLabel(exam.score)}</td>
+              <td>{statusLabel(exam.status)}</td><td><Counter value={exam.score}/></td>
             </tr>)}</tbody>
           </table></div>}
       </Tabs.Content>

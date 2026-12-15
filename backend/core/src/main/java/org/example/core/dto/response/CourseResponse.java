@@ -7,6 +7,7 @@ import java.time.Instant;
 public record CourseResponse(
         Long id,
         Long teacherId,
+        String teacherName,
         String title,
         String category,
         String description,

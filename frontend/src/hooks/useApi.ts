@@ -18,6 +18,7 @@ function useCoreMutation<T, R>(mutationFn: (value: T) => Promise<R>, key: string
 }
 export const useCreateCourse = () => useCoreMutation((data: CourseRequest) => coursesApi.create(data),'courses');
 export const usePublishCourse = () => useCoreMutation(coursesApi.publish,'courses');
+export const useUnpublishCourse = () => useCoreMutation(coursesApi.unpublish,'courses');
 export const useEnrollment = () => {
   const client = useQueryClient();
   return useMutation({mutationFn:coursesApi.enroll,onSuccess:async () => {

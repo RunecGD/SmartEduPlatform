@@ -1,3 +1,4 @@
+import { Counter } from '../components/Counter';
 import {useState} from 'react';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {RefreshCw} from 'lucide-react';
@@ -82,7 +83,7 @@ function Attempt({id}: { id: number }) {
         {data.status === 'EXPIRED' &&
             <p className="panel mb-5">Время попытки истекло. Повторное прохождение этого экзамена недоступно.</p>}
         <div className="stats-grid">
-            <div className="stat-card"><span>Итоговый балл</span><strong>{numberLabel(data.totalScore)}</strong></div>
+            <div className="stat-card"><span>Итоговый балл</span><strong><Counter value={data.totalScore} rolling/></strong></div>
             <div className="stat-card"><span>Начало</span><strong
                 className="date-stat">{dateLabel(data.startedAt)}</strong></div>
             <div className="stat-card"><span>Завершение попытки</span><strong

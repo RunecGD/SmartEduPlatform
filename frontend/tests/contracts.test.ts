@@ -12,6 +12,7 @@ test('role METHODIST survives parsing and is not converted to TEACHER',()=>{
 test('course and search responses have genuinely different contracts',()=>{
  const course={id:1,teacherId:2,title:'Contract fixture',category:null,description:null,status:'PUBLISHED',createdAt:null,updatedAt:null};
  assert.equal(courseSchema.parse(course).category,null);
+ assert.equal(courseSchema.parse({...course,teacherName:'Анна Смирнова'}).teacherName,'Анна Смирнова');
  assert.equal(courseSearchSchema.safeParse(course).success,false);
  assert.equal(courseSearchSchema.parse({...course,teacherName:'Teacher'}).teacherName,'Teacher');
 });
