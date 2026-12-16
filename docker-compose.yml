@@ -26,6 +26,8 @@ services:
     image: mongo:8
     volumes:
     - mongodata:/data/db
+    ports:
+    - "127.0.0.1:27018:27017"
     networks:
     - notification_store
     restart: unless-stopped

@@ -27,7 +27,7 @@ public class LearningReadController {
  @GetMapping("/api/v1/lessons/modules/{moduleId}")
  public List<LessonResponse> lessons(@PathVariable Long moduleId) {
   var module=modules.findById(moduleId).orElseThrow(()->new EntityNotFoundException("Модуль не найден"));guard.courseAccess(module.getCourse());
-  return module.getLessons().stream().map(lessonMapper::toDto).toList();
+  return module.getLessons().stream().filter(l -> !l.isArchived()).map(lessonMapper::toDto).toList();
  }
  @GetMapping("/api/v1/lessons/{lessonId}")
  public LessonResponse lesson(@PathVariable Long lessonId) { var lesson=lessons.findById(lessonId).orElseThrow(()->new EntityNotFoundException("Урок не найден"));guard.courseAccess(lesson.getModule().getCourse());return lessonMapper.toDto(lesson); }

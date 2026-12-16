@@ -41,6 +41,14 @@ public class ExamController {
         );
     }
 
+    @org.springframework.web.bind.annotation.PutMapping("/{examId}/questions")
+    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    public List<ExamQuestionResponse> saveQuestions(
+            @PathVariable Long examId,
+            @RequestBody ExamService.QuestionSet request) {
+        return examService.saveQuestions(examId, request);
+    }
+
     @PostMapping("/{examId}/generate")
     @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
     public List<ExamQuestionResponse> generateQuestions(

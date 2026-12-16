@@ -104,16 +104,7 @@ public class ExamService {
     ) {
         if (count < 1 || count > 20) throw new IllegalArgumentException("Количество вопросов: от 1 до 20");
 
-        Exam exam = examRepository.findById(examId)
-                .orElseThrow(() ->
-                        new EntityNotFoundException("Экзамен не найден"));
-
-        entityManager.lock(exam, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
-        checkOwner(exam.getLesson().getModule().getCourse());
-        if (examAttemptRepository.existsByExam_Id(examId)) {
-            throw new IllegalStateException("Нельзя менять вопросы экзамена после начала попыток");
-        }
-
+        Exam exam = editableExam(examId);
         List<AiQuestionResponse> generated =
                 aiServiceClient.generateExam(
                         exam.getLesson().getId(),
@@ -126,6 +117,52 @@ public class ExamService {
             );
         }
 
+        return replaceQuestions(exam, generated);
+    }
+
+    public record QuestionSet(List<Long> originalIds, List<AiQuestionResponse> questions) {}
+
+    @Transactional
+    public List<ExamQuestionResponse> saveQuestions(Long examId, QuestionSet request) {
+        Exam exam = editableExam(examId);
+        List<Long> current = examQuestionRepository.findByExamIdOrderByOrderIndexAsc(examId)
+                .stream().map(ExamQuestion::getId).toList();
+        if (!current.equals(request.originalIds())) {
+            throw new IllegalStateException("Вопросы изменились. Откройте редактор заново");
+        }
+        var items = request.questions();
+        if (items == null || items.size() > 20 || items.stream().anyMatch(q ->
+                q == null || q.question() == null || q.question().isBlank()
+                || q.question().length() > 5000 || q.maxScore() == null
+                || q.maxScore() < 1 || q.maxScore() > 100)) {
+            throw new IllegalArgumentException("Проверьте текст вопросов и баллы");
+        }
+        if (items.isEmpty()) {
+            examQuestionRepository.deleteAllByExamId(examId);
+            return List.of();
+        }
+        return replaceQuestions(exam, items);
+    }
+
+    private Exam editableExam(Long examId) {
+        Exam exam = examRepository.findById(examId)
+                .orElseThrow(() ->
+                        new EntityNotFoundException("Экзамен не найден"));
+
+        entityManager.lock(exam, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        checkOwner(exam.getLesson().getModule().getCourse());
+        if (examAttemptRepository.existsByExam_Id(examId)) {
+            throw new IllegalStateException("Нельзя менять вопросы экзамена после начала попыток");
+        }
+
+        if (exam.getLesson().isArchived() || exam.getLesson().getModule().isArchived()) {
+            throw new IllegalStateException("Урок удалён");
+        }
+        return exam;
+    }
+
+    private List<ExamQuestionResponse> replaceQuestions(Exam exam, List<AiQuestionResponse> generated) {
+        Long examId = exam.getId();
         examQuestionRepository.deleteAllByExamId(examId);
         examQuestionRepository.flush();
 
@@ -188,7 +225,8 @@ public class ExamService {
 
         entityManager.lock(exam, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
         Course course = exam.getLesson().getModule().getCourse();
-        if (course.getStatus() != org.example.core.dto.enums.CourseStatus.PUBLISHED
+        if (exam.getLesson().isArchived() || exam.getLesson().getModule().isArchived()
+                || course.getStatus() != org.example.core.dto.enums.CourseStatus.PUBLISHED
                 || !enrollmentRepository.existsByUserIdAndCourseId(user.getId(), course.getId())) {
             throw new AccessDeniedException("Необходима запись на опубликованный курс");
         }
