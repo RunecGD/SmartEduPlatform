@@ -632,3 +632,11 @@ html[data-theme-transition]::view-transition-new(root) {
   .module-toggle[aria-expanded=true] span { rotate:180deg; }
   main button:enabled:active { scale:.98; }
 }
+
+.study-advice {display:flex;flex-wrap:wrap;gap:12px 40px;border-left:3px solid var(--primary);padding:12px 18px;margin-block:16px;background:var(--muted)}
+.study-advice div {display:grid;align-content:start;gap:4px;overflow-wrap:anywhere}
+.study-advice strong {font-size:1.35rem}
+.study-advice a {color:var(--primary);text-decoration:underline;text-underline-offset:4px}
+.study-advice small,.tutor-thread small {color:var(--muted-foreground)}
+.tutor-thread {max-height:48vh;overflow:auto;overflow-wrap:anywhere;margin-bottom:16px}
+.tutor-thread article {border-bottom:1px solid var(--border);padding-block:14px}

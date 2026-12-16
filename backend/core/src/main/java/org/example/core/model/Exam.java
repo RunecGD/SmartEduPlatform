@@ -35,6 +35,10 @@ public class Exam {
     @Column(name = "time_limit_minutes", nullable = false)
     private Integer timeLimitMinutes = 15;
 
+    @Builder.Default private Integer maxAttempts = 1;
+    @Builder.Default private Integer passPercent = 60;
+    @Builder.Default private Integer retryHours = 0;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

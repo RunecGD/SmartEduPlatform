@@ -29,8 +29,8 @@ public class AiServiceClient {
         return response;
     }
     public void index(String objectKey) { post("/index",Map.of("object_key",objectKey),Map.class); }
-    public AskResponse ask(String question,Long lessonId) {
-        return post("/ask",Map.of("question",question,"lesson_id",lessonId),AskResponse.class);
+    public AskResponse ask(String question,Long lessonId,Long userId) {
+        return post("/ask",Map.of("question",question,"lesson_id",lessonId,"user_id",userId),AskResponse.class);
     }
     public List<AiQuestionResponse> generateExam(Long lessonId,int count) {
         return Arrays.asList(post("/exams/generate",Map.of("lesson_id",lessonId,"count",count),AiQuestionResponse[].class));

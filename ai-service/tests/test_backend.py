@@ -76,6 +76,44 @@ class Contracts(unittest.TestCase):
         self.assertIn("llm_model",result.json())
 
 class Processing(unittest.TestCase):
+    def test_python_indentation_is_preserved(self):
+        outer = "if x:\n    print(x)\nprint(0)"
+        inner = "if x:\n    print(x)\n    print(0)"
+        self.assertNotEqual(ingest.chunk_text(outer), ingest.chunk_text(inner))
+        self.assertEqual(ingest.chunk_text(inner.replace("\n", "\r\n")), [inner])
+
+    def test_cloud_vectors_follow_input_order(self):
+        with patch.object(ingest.settings, "embedding_url", "https://example.invalid"), \
+             patch.object(ingest.settings, "embedding_dimensions", 2), \
+             patch.object(ingest.httpx, "Client") as http:
+            http.return_value.__enter__.return_value.post.return_value.json.return_value = {
+                "data": [{"index": 1, "embedding": [0,1]}, {"index": 0, "embedding": [1,0]}]}
+            self.assertEqual(ingest.embed(["a", "b"]), [[1,0], [0,1]])
+
+    def test_no_evidence_skips_generation(self):
+        from app import rag
+        with patch.object(rag, "engine") as db, patch.object(rag, "embed", return_value=[[1]]), \
+             patch.object(rag.client.chat.completions, "create") as generate:
+            conn = db.connect.return_value.__enter__.return_value
+            conn.execute.return_value.all.return_value = []
+            result = rag.ask("Вопрос", 12, 42)
+            generate.assert_not_called()
+            self.assertEqual(result["sources"], [])
+            self.assertIn("недостаточно", result["answer"])
+            self.assertEqual(conn.execute.call_args_list[0].args[1], {"lesson":12,"student":42})
+
+    def test_history_and_source_context(self):
+        from app import rag
+        with patch.object(rag, "engine") as db, patch.object(rag, "embed", return_value=[[1]]), \
+             patch.object(rag.client.chat.completions, "create", return_value=response("Ответ")) as gen:
+            conn = db.connect.return_value.__enter__.return_value
+            conn.execute.return_value.all.side_effect = [
+                [SimpleNamespace(question="Цикл", answer="while")],
+                [SimpleNamespace(file_name="lesson", chunk_index=0, content="while x:")]]
+            result = rag.ask("Пример?", 12, 42)
+            self.assertEqual(gen.call_args.kwargs["messages"][2]["content"], "while")
+            self.assertIn("while x:", result["sources"][0])
+
     def test_short_material_is_kept(self):
         self.assertEqual(ingest.chunk_text("short text"),["short text"])
 

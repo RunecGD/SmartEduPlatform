@@ -16,6 +16,9 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -62,19 +65,8 @@ public class ProgressService {
         List<Lesson> lessons =
                 lessonRepository.findByModule_Course_Id(courseId);
 
-        List<LessonProgress> progress =
-                lessons.stream()
-                        .map(lesson ->
-                                lessonProgressRepository
-                                        .findByEnrollment_IdAndLesson_Id(
-                                                enrollment.getId(),
-                                                lesson.getId()
-                                        )
-                                        .orElse(null)
-                        )
-                        .filter(progressItem -> progressItem != null)
-                        .toList();
-
+        Map<Long, LessonProgress> progress = lessonProgressRepository.activeProgress(enrollment.getId()).stream()
+                .collect(Collectors.toMap(p -> p.getLesson().getId(), p -> p));
         List<LessonProgressResponse> lessonResponses =
                 lessons.stream()
                         .map(lesson ->
@@ -88,7 +80,7 @@ public class ProgressService {
 
         int totalLessons = lessons.size();
 
-        int completedLessons = (int) progress.stream().filter(p -> p.getCompletedAt() != null).count();
+        int completedLessons = (int) progress.values().stream().filter(p -> p.getCompletedAt() != null).count();
 
         BigDecimal progressPercent = totalLessons == 0 ? BigDecimal.ZERO
                 : BigDecimal.valueOf(completedLessons * 100L)
@@ -121,16 +113,10 @@ public class ProgressService {
     private LessonProgressResponse mapLessonProgress(
             Lesson lesson,
             Enrollment enrollment,
-            List<LessonProgress> progress
+            Map<Long, LessonProgress> progress
     ) {
 
-        return progress.stream()
-                .filter(item ->
-                        item.getLesson()
-                                .getId()
-                                .equals(lesson.getId())
-                )
-                .findFirst()
+        return Optional.ofNullable(progress.get(lesson.getId()))
                 .map(item ->
                         new LessonProgressResponse(
                                 item.getId(),
@@ -159,6 +145,7 @@ public class ProgressService {
 
         return new ExamProgressResponse(
                 attempt.getExam().getId(),
+                attempt.getId(),
                 attempt.getExam().getTitle(),
                 attempt.getTotalScore(),
                 attempt.getStatus().name()

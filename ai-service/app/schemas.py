@@ -7,6 +7,7 @@ class IndexRequest(Request):
     object_key: str = Field(min_length=1, max_length=1024)
 
 class AskRequest(Request):
+    user_id: int = Field(gt=0)
     question: str = Field(min_length=1, max_length=10000)
     lesson_id: int = Field(gt=0, validation_alias=AliasChoices("lesson_id", "lessonId"))
 

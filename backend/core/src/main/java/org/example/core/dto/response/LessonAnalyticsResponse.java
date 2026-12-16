@@ -5,6 +5,7 @@ public record LessonAnalyticsResponse(
         String lessonTitle,
         Integer completedStudents,
         Integer totalStudents,
-        Integer completionPercent
+        Integer completionPercent,
+        Integer mastery
 ) {
 }

@@ -6,7 +6,7 @@ export interface CourseRequest { title: string; category?: string | null; descri
 export interface CourseModuleRequest { title: string; orderIndex: number }
 export interface LessonRequest<TLessonType extends LessonType = LessonType> { type: TLessonType; title: string; content?: string | null; orderIndex: number }
 export interface LessonProgressRequest { lessonId: number; score?: number | null }
-export interface ExamRequest { title: string | null; timeLimitMinutes: number | null }
+export interface ExamRequest { maxAttempts?:number;passPercent?:number;retryHours?:number; title: string | null; timeLimitMinutes: number | null }
 export interface ExamAnswerRequest { questionId: number; answerText: string | null }
 export interface ForumTopicRequest { title: string }
 export interface ForumPostRequest { content: string }

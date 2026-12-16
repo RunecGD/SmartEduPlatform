@@ -64,7 +64,7 @@ def index_object(req):
 def index(req: IndexRequest): return invoke(index_object,req)
 
 @app.post("/ask",dependencies=[Depends(service_auth)])
-def ask(req: AskRequest): return invoke(rag_ask,req.question,req.lesson_id)
+def ask(req: AskRequest): return invoke(rag_ask,req.question,req.lesson_id,req.user_id)
 
 @app.post("/exams/generate",dependencies=[Depends(service_auth)])
 def generate(req: GenerateExamRequest): return invoke(generate_exam,req.lesson_id,req.count)

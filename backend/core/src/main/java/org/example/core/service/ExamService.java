@@ -86,6 +86,9 @@ public class ExamService {
                 .lesson(lesson)
                 .title(request.title())
                 .timeLimitMinutes(request.timeLimitMinutes())
+                .maxAttempts(request.maxAttempts()==null ? 1 : request.maxAttempts())
+                .passPercent(request.passPercent()==null ? passPercent : request.passPercent())
+                .retryHours(request.retryHours()==null ? 0 : request.retryHours())
                 .build();
 
         Exam saved = examRepository.save(exam);
@@ -94,7 +97,7 @@ public class ExamService {
                 saved.getId(),
                 lessonId,
                 saved.getTitle(),
-                saved.getTimeLimitMinutes()
+                saved.getTimeLimitMinutes(), saved.getMaxAttempts(), saved.getPassPercent(), saved.getRetryHours()
         );
     }
 
@@ -238,10 +241,16 @@ public class ExamService {
             entityManager.refresh(existing);
             if (existing.getStatus() == AttemptStatus.IN_PROGRESS && isExpired(existing)) {
                 existing.setStatus(AttemptStatus.EXPIRED);
-                existing.setFinishedAt(Instant.now());
+                existing.setFinishedAt(existing.getStartedAt().plusSeconds(exam.getTimeLimitMinutes()*60L));
                 examAttemptRepository.save(existing);
             }
-            return toResponse(existing);
+            if (existing.getStatus()==AttemptStatus.IN_PROGRESS || existing.getStatus()==AttemptStatus.SUBMITTED)
+                return toResponse(existing);
+            int limit = exam.getMaxAttempts();
+            if (limit > 0 && examAttemptRepository.countByExam_IdAndUser_Id(examId,user.getId()) >= limit)
+                return toResponse(existing);
+            if (existing.getFinishedAt()!=null && existing.getFinishedAt().plusSeconds(exam.getRetryHours()*3600L).isAfter(Instant.now()))
+                throw new IllegalStateException("Интервал до пересдачи ещё не истёк");
         }
         if (examQuestionRepository.findByExamIdOrderByOrderIndexAsc(examId).isEmpty()) {
             throw new IllegalStateException("Нельзя начать экзамен без вопросов");
@@ -431,9 +440,10 @@ public class ExamService {
         attempt.setTotalScore(totalScore);
         attempt.setStatus(AttemptStatus.FINISHED);
         ExamAttempt saved = examAttemptRepository.save(attempt);
-        if (passPercent < 1 || passPercent > 100) throw new IllegalStateException("exam.pass-percent должен быть 1..100");
+        int threshold = attempt.getExam().getPassPercent();
+        if (threshold < 1 || threshold > 100) throw new IllegalStateException("exam.pass-percent должен быть 1..100");
         // Edits update results without sending repeated exam-passed notifications.
-        if (firstReview && maximum > 0 && totalScore * 100L >= maximum * (long) passPercent) {
+        if (firstReview && maximum > 0 && totalScore * 100L >= maximum * (long) threshold) {
             eventPublisher.publishExamPassed(new ExamPassedEvent(attempt.getUser().getId(),
                     attempt.getExam().getId(), attempt.getId(), totalScore));
         }

@@ -11,6 +11,9 @@ public interface LessonProgressRepository extends JpaRepository<LessonProgress, 
 
     Optional<LessonProgress> findByEnrollment_IdAndLesson_Id(Long enrollmentId, Long lessonId);
 
+    @org.springframework.data.jpa.repository.Query("select p from LessonProgress p join fetch p.lesson l where p.enrollment.id=?1 and l.archived=false and l.module.archived=false")
+    List<LessonProgress> activeProgress(Long enrollmentId);
+
     long countByEnrollment_Id(Long enrollmentId);
 
     List<LessonProgress> findByLesson_Id(Long lessonId);

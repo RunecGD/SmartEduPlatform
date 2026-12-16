@@ -10,6 +10,8 @@ import java.util.Optional;
 
 @Repository
 public interface ExamAttemptRepository extends JpaRepository<ExamAttempt, Long> {
+    List<ExamAttempt> findByExam_Lesson_Module_Course_Id(Long courseId);
+    long countByExam_IdAndUser_Id(Long examId, Long userId);
 
     Optional<ExamAttempt> findFirstByExamIdAndUserIdOrderByStartedAtDescIdDesc(Long examId, Long userId);
 

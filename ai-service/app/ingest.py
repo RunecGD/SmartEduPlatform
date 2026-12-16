@@ -7,14 +7,30 @@ from app.db import engine
 
 def chunk_text(text_content: str,size: int=500,overlap: int=50)->list[str]:
     if size<=0 or overlap<0 or overlap>=size: raise ValueError("Некорректные параметры чанков")
-    normalized=" ".join(text_content.split())
-    if not normalized: return []
-    chunks=[]
-    start=0
-    while start<len(normalized):
-        chunks.append(normalized[start:start+size])
-        if start+size>=len(normalized): break
-        start+=size-overlap
+    normalized = text_content.replace("\r\n", "\n").replace("\r", "\n")
+    if not normalized.strip():
+        return []
+    chunks = []
+    start = 0
+    while start < len(normalized):
+        end = min(start + size, len(normalized))
+        if end < len(normalized):
+            lower = start + max(size // 2, overlap + 1)
+            for separator in ("\n\n", "\n", " "):
+                boundary = normalized.rfind(separator, lower, end)
+                if boundary >= 0:
+                    end = boundary + len(separator)
+                    break
+        chunk = normalized[start:end]
+        if chunk.strip():
+            chunks.append(chunk)
+        if end == len(normalized):
+            break
+        start = end - overlap
+        if overlap:
+            boundary = normalized.find("\n", start, end - 1)
+            if boundary >= 0:
+                start = boundary + 1
     return chunks
 
 def embed(texts: list[str])->list[list[float]]:
@@ -23,10 +39,20 @@ def embed(texts: list[str])->list[list[float]]:
     with httpx.Client(timeout=120) as client:
         for start in range(0,len(texts),64):
             batch=texts[start:start+64]
-            response=client.post(settings.ollama_url.rstrip("/")+"/api/embed",
-                                 json={"model":settings.embed_model,"input":batch})
-            response.raise_for_status()
-            received=response.json().get("embeddings")
+            payload = {"model": settings.embed_model, "input": batch}
+            if settings.embedding_url:
+                key = settings.embedding_key.get_secret_value()
+                response = client.post(settings.embedding_url, json=payload,
+                                       headers={"Authorization": f"Bearer {key}"} if key else {})
+                response.raise_for_status()
+                rows = sorted(response.json()["data"], key=lambda row: row["index"])
+                if [row["index"] for row in rows] != list(range(len(batch))):
+                    raise ValueError("Нарушена нумерация векторов")
+                received = [row["embedding"] for row in rows]
+            else:
+                response = client.post(settings.ollama_url.rstrip("/") + "/api/embed", json=payload)
+                response.raise_for_status()
+                received = response.json().get("embeddings")
             if not isinstance(received,list) or len(received)!=len(batch):
                 raise ValueError("Число эмбеддингов не соответствует текстам")
             for vector in received:

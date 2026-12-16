@@ -4,6 +4,6 @@ public record ExamResponse(
         Long id,
         Long lessonId,
         String title,
-        Integer timeLimitMinutes
+        Integer timeLimitMinutes, Integer maxAttempts, Integer passPercent, Integer retryHours
 ) {
 }

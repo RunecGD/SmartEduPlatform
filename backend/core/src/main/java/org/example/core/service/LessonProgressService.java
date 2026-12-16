@@ -65,11 +65,8 @@ public class LessonProgressService {
         lessonProgressRepository.save(progress);
 
         long total = lessonRepository.countByModule_Course_Id(courseId);
-        long done = lessonRepository.findByModule_Course_Id(courseId).stream()
-                .filter(item -> lessonProgressRepository
-                        .findByEnrollment_IdAndLesson_Id(enrollment.getId(), item.getId())
-                        .map(p -> p.getCompletedAt() != null).orElse(false))
-                .count();
+        long done = lessonProgressRepository.activeProgress(enrollment.getId()).stream()
+                .filter(p -> p.getCompletedAt()!=null).count();
         enrollment.setProgressPct(total == 0 ? 0 : (int) (done * 100 / total));
         enrollmentRepository.save(enrollment);
 

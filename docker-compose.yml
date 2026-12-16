@@ -90,7 +90,10 @@ services:
       MINIO_BUCKET: ${MINIO_BUCKET:?Set MINIO_BUCKET}
       OLLAMA_URL: http://ollama:11434
       EMBEDDING_DIMENSIONS: 768
-      EMBED_MODEL: nomic-embed-text
+      EMBED_MODEL: ${EMBED_MODEL:-nomic-embed-text}
+      EMBEDDING_URL: ${EMBEDDING_URL:-}
+      EMBEDDING_KEY: ${EMBEDDING_KEY:-}
+      RELEVANCE_THRESHOLD: ${RELEVANCE_THRESHOLD:-0.55}
     ports:
     - 127.0.0.1:8000:8000
     depends_on:
@@ -260,11 +263,16 @@ services:
     image: ollama/ollama:latest
     environment:
       OLLAMA_HOST: http://ollama:11434
+      EMBEDDING_URL: ${EMBEDDING_URL:-}
+      EMBED_MODEL: ${EMBED_MODEL:-nomic-embed-text}
     entrypoint:
     - /bin/sh
     - -c
     command:
-    - until ollama list >/dev/null 2>&1; do sleep 2; done; ollama pull nomic-embed-text
+    - >-
+      if [ -n "$$EMBEDDING_URL" ]; then exit 0; fi;
+      until ollama list >/dev/null 2>&1; do sleep 2; done;
+      ollama show "$$EMBED_MODEL" >/dev/null 2>&1 || ollama pull "$$EMBED_MODEL"
     depends_on:
       ollama:
         condition: service_started

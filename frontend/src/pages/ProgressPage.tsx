@@ -1,3 +1,4 @@
+import { StudyAdvice } from '../components/StudyAdvice';
 import { Counter } from '../components/Counter';
 import { ArrowRight, ArrowUpRight, BookOpen, CircleCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -6,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { useProgress } from '../hooks/useApi';
 import { useAuth } from '../context/AuthContext';
-import { PageHeading, Loading, QueryError, numberLabel, statusLabel, dateLabel } from '../components/Page';
+import { PageHeading, Loading, QueryError, numberLabel, statusLabel } from '../components/Page';
 import { Cover, lastLesson } from '../components/Identity';
 import { Unavailable } from '../components/Feedback';
 import type { StudentProgressResponse } from '../types/core';
@@ -17,6 +18,7 @@ export function ProgressPage() {
 }
 
 function CourseRow({course}: {course: StudentProgressResponse}) {
+  const {user}=useAuth();
   const path = '/courses/' + course.courseId;
   return <article className="learning-row">
     <div className="course-line">
@@ -32,14 +34,7 @@ function CourseRow({course}: {course: StudentProgressResponse}) {
       </div>
       <Button variant="outline" asChild><Link aria-label={'Открыть курс ' + course.courseTitle} to={path}><ArrowUpRight/></Link></Button>
     </div>
-    {!!course.lessons?.length && <details className="report-list">
-      <summary>Уроки курса</summary>
-      {course.lessons.map(lesson => <div className="report-row" key={lesson.lessonId}>
-        <Link to={path + '/lessons/' + lesson.lessonId}>{lesson.lessonTitle || 'Урок'}</Link>
-        <span>{lesson.completedAt ? dateLabel(lesson.completedAt) : 'Не пройден'}</span>
-        {lesson.score != null && <span>{lesson.score} баллов</span>}
-      </div>)}
-    </details>}
+    {user && <StudyAdvice course={course} userId={user.id}/>}
   </article>;
 }
 
@@ -89,7 +84,7 @@ function StudentProgress({userId}: {userId:number}) {
           <div className="table-scroll exam-summary"><table className="management-table">
             <thead><tr><th>Экзамен</th><th>Курс</th><th>Статус</th><th>Баллы</th></tr></thead>
             <tbody>{exams.map(({course,exam},index) => <tr key={exam.examId + '-' + index}>
-              <td><Link to={'/exams/' + exam.examId}>{exam.examTitle || 'Экзамен'}</Link></td>
+              <td><Link to={exam.attemptId && exam.status!=='IN_PROGRESS' ? '/exams/attempts/'+exam.attemptId : '/exams/'+exam.examId}>{exam.examTitle || 'Экзамен'}</Link></td>
               <td><Link to={'/courses/' + course.courseId}>{course.courseTitle || 'Курс'}</Link></td>
               <td>{statusLabel(exam.status)}</td><td><Counter value={exam.score}/></td>
             </tr>)}</tbody>

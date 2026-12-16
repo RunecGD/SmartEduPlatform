@@ -37,16 +37,17 @@ function Analytics({id}: {id:number}) {
     {!data.lessons?.length ?
       <Unavailable title="Статистики по урокам пока нет" message="Она появится после начала обучения."/> :
       <section className="lesson-summary">
-        <h2>Завершение уроков</h2>
+        <h2>Завершение и освоение уроков</h2>
         <div className="table-scroll">
           <table className="management-table">
-            <thead><tr><th>Урок</th><th>Прогресс</th><th>Завершили</th><th>Доля</th></tr></thead>
+            <thead><tr><th>Урок</th><th>Прогресс</th><th>Завершили</th><th>Доля</th><th>Освоение</th></tr></thead>
             <tbody>{data.lessons.map(lesson => <tr key={lesson.lessonId}>
               <td>{lesson.lessonTitle || 'Урок'}</td>
               <td className="w-2/5 min-w-36">{lesson.completionPercent != null &&
                 <Progress aria-label={lesson.lessonTitle || 'Прогресс'} value={lesson.completionPercent}/>}</td>
               <td><Counter value={lesson.completedStudents} delay={195}/> из {numberLabel(lesson.totalStudents)}</td>
               <td><strong><Counter value={lesson.completionPercent} suffix="%" delay={195}/></strong></td>
+              <td>{lesson.mastery == null ? "Нет оценок" : lesson.mastery + "%"}</td>
             </tr>)}</tbody>
           </table>
         </div>

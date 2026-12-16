@@ -39,10 +39,10 @@ public class LearningReadController {
  @GetMapping("/api/v1/exems/lessons/{lessonId}")
  public List<ExamResponse> exams(@PathVariable Long lessonId) {
   var lesson=lessons.findById(lessonId).orElseThrow(()->new EntityNotFoundException("Урок не найден"));guard.courseAccess(lesson.getModule().getCourse());
-  return exams.findByLesson_Id(lessonId).stream().map(e->new ExamResponse(e.getId(),lessonId,e.getTitle(),e.getTimeLimitMinutes())).toList();
+  return exams.findByLesson_Id(lessonId).stream().map(e->new ExamResponse(e.getId(),lessonId,e.getTitle(),e.getTimeLimitMinutes(),e.getMaxAttempts(),e.getPassPercent(),e.getRetryHours())).toList();
  }
  @GetMapping("/api/v1/exems/{examId}")
- public ExamResponse exam(@PathVariable Long examId) { var exam=exams.findById(examId).orElseThrow(()->new EntityNotFoundException("Экзамен не найден"));guard.courseAccess(exam.getLesson().getModule().getCourse());return new ExamResponse(exam.getId(),exam.getLesson().getId(),exam.getTitle(),exam.getTimeLimitMinutes()); }
+ public ExamResponse exam(@PathVariable Long examId) { var exam=exams.findById(examId).orElseThrow(()->new EntityNotFoundException("Экзамен не найден"));guard.courseAccess(exam.getLesson().getModule().getCourse());return new ExamResponse(exam.getId(),exam.getLesson().getId(),exam.getTitle(),exam.getTimeLimitMinutes(),exam.getMaxAttempts(),exam.getPassPercent(),exam.getRetryHours()); }
  @GetMapping("/api/v1/exems/{examId}/questions")
  public List<ExamQuestionResponse> questions(@PathVariable Long examId) {
   var exam=exams.findById(examId).orElseThrow(()->new EntityNotFoundException("Экзамен не найден"));var course=exam.getLesson().getModule().getCourse();guard.courseAccess(course);var user=guard.currentUser();
